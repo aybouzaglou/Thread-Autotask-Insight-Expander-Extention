@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Thread Insights</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #f5f5f5;
+    }
+    
+    #header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 12px 16px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    
+    #header h2 {
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    #header .logo {
+      width: 20px;
+      height: 20px;
+      background: white;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+    
+    #ticket-info {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    
+    #status {
+      background: #fff3cd;
+      color: #856404;
+      padding: 12px 16px;
+      border-bottom: 1px solid #ffeaa7;
+      display: none;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    
+    #status.active {
+      display: block;
+    }
+    
+    #iframe-container {
+      flex: 1;
+      position: relative;
+      background: white;
+    }
+    
+    #thread-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+    }
+    
+    #thread-frame.loaded {
+      display: block;
+    }
+    
+    #loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: #666;
+    }
+    
+    .spinner {
+      border: 3px solid #f3f3f3;
+      border-top: 3px solid #667eea;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 16px;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    #empty-state {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+      color: #999;
+      padding: 20px;
+    }
+    
+    #empty-state svg {
+      width: 64px;
+      height: 64px;
+      margin-bottom: 16px;
+      opacity: 0.3;
+    }
+    
+    #empty-state h3 {
+      font-size: 16px;
+      margin-bottom: 8px;
+      color: #666;
+    }
+    
+    #empty-state p {
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    
+    #controls {
+      padding: 8px 16px;
+      background: white;
+      border-top: 1px solid #e0e0e0;
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    
+    button {
+      padding: 6px 12px;
+      border: 1px solid #ddd;
+      background: white;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    button:hover {
+      background: #f5f5f5;
+      border-color: #667eea;
+      color: #667eea;
+    }
+    
+    button:active {
+      transform: scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <div id="header">
+    <h2>
+      <span class="logo">🧵</span>
+      Thread Insights
+    </h2>
+    <span id="ticket-info"></span>
+  </div>
+  
+  <div id="status">
+    Waiting for Thread insight detection on Autotask page...
+  </div>
+  
+  <div id="iframe-container">
+    <div id="loading" style="display: none;">
+      <div class="spinner"></div>
+      <div>Loading Thread...</div>
+    </div>
+    
+    <div id="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+      </svg>
+      <h3>No Thread Conversation</h3>
+      <p>Navigate to an Autotask ticket with Thread insights<br>to view the conversation here.</p>
+    </div>
+    
+    <iframe 
+      id="thread-frame" 
+      sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals"
+      referrerpolicy="no-referrer-when-downgrade">
+    </iframe>
+  </div>
+  
+  <div id="controls">
+    <button id="refresh-btn">🔄 Refresh</button>
+    <button id="open-external">🔗 Open in New Tab</button>
+  </div>
+  
+  <script src="sidepanel.js"></script>
+</body>
+</html>

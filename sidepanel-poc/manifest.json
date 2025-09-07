@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Thread Side Panel POC",
+  "version": "0.1.0",
+  "description": "Test Thread in Chrome Side Panel",
+  
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "activeTab"
+  ],
+  
+  "host_permissions": [
+    "https://*.autotask.net/*"
+  ],
+  
+  "background": {
+    "service_worker": "background.js"
+  },
+  
+  "content_scripts": [
+    {
+      "matches": ["https://*.autotask.net/*"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  
+  "action": {
+    "default_title": "Open Thread Side Panel"
+  }
+}
