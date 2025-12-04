@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Autotask Thread Insight Expander",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Expand the Thread messenger insight into a larger overlay on Autotask ticket pages.",
   "icons": {
     "16": "icon16.png",

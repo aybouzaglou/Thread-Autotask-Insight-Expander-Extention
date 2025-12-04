@@ -45,10 +45,10 @@
   align-items: center;
   gap: 6px;
   background: #f5f7fb;
-  color: #0b5cff !important;
+  color: #0b5cff;
   border: 1px solid #e5e7eb;
-  border-radius: 6px; /* more square to match UI */
-  font-family: inherit; /* use same font as page (e.g., Inter/System UI) */
+  border-radius: 6px;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.2;

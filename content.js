@@ -1,16 +1,29 @@
 // Validate that URL is from trusted Thread domain
-function isValidThreadURL(url) {
+// Accepts either a URL string or an element with src attribute
+function isValidThreadURL(input, baseUrl = null) {
   try {
-    const u = new URL(url);
+    let url;
+    if (typeof input === 'string') {
+      url = baseUrl ? new URL(input, baseUrl) : new URL(input);
+    } else if (input && input.getAttribute) {
+      const src = input.getAttribute('src');
+      if (!src) return false;
+      url = new URL(src, baseUrl || location.href);
+    } else {
+      return false;
+    }
     return (
-      u.protocol === 'https:' &&
-      u.hostname === 'inbox.getthread.com' &&
-      u.pathname.startsWith('/autotask/chat')
+      url.protocol === 'https:' &&
+      url.hostname === 'inbox.getthread.com' &&
+      url.pathname.startsWith('/autotask/chat')
     );
   } catch {
     return false;
   }
 }
+
+// Store references for cleanup
+let escapeHandler = null;
 
 // Create the overlay once
 function ensureOverlay() {
@@ -19,21 +32,29 @@ function ensureOverlay() {
 
   overlay = document.createElement('div');
   overlay.id = 'thread-expander-overlay';
-  overlay.innerHTML = `
-    <div id="thread-expander-container">
-      <iframe id="thread-expander-frame" referrerpolicy="no-referrer-when-downgrade"></iframe>
-    </div>
-  `;
+
+  // Build DOM structure without innerHTML for security
+  const container = document.createElement('div');
+  container.id = 'thread-expander-container';
+  
+  const iframe = document.createElement('iframe');
+  iframe.id = 'thread-expander-frame';
+  iframe.referrerPolicy = 'no-referrer-when-downgrade';
+  
+  container.appendChild(iframe);
+  overlay.appendChild(container);
   document.documentElement.appendChild(overlay);
 
   // Close when clicking backdrop
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) hideOverlay();
   });
-  // Esc key
-  document.addEventListener('keydown', (e) => {
+  
+  // Esc key - store reference for cleanup
+  escapeHandler = (e) => {
     if (e.key === 'Escape') hideOverlay();
-  });
+  };
+  document.addEventListener('keydown', escapeHandler);
 
   return overlay;
 }
@@ -84,78 +105,80 @@ async function addExpandUI(insightIframe) {
   // Check if there's already a button for this iframe (shouldn't happen but just in case)
   const existingButton = insightIframe.nextElementSibling;
   if (existingButton && existingButton.classList.contains('thread-expander-row')) {
-    // Button already exists, skipping silently
     return;
   }
 
   // Create a right-aligned row container
   const row = document.createElement('div');
   row.className = 'thread-expander-row';
-  row.dataset.threadExpanderButton = 'true'; // Mark our button for easy identification
+  row.dataset.threadExpanderButton = 'true';
 
   const btn = document.createElement('button');
   btn.className = 'thread-expander-button';
   btn.type = 'button';
+  
+  // Build button content using DOM methods instead of innerHTML
+  const iconSpan = document.createElement('span');
+  iconSpan.className = 'icon';
+  iconSpan.setAttribute('aria-hidden', 'true');
+  
+  const textSpan = document.createElement('span');
+  textSpan.textContent = 'Expand Thread';
   
   try {
     const iconUrl = chrome.runtime.getURL('icon.svg');
     const response = await fetch(iconUrl);
     if (response.ok) {
       const iconSvg = await response.text();
-      btn.innerHTML = `<span class="icon" aria-hidden="true">${iconSvg}</span><span>Expand Thread</span>`;
-    } else {
-      btn.textContent = 'Expand Thread';
+      // Parse SVG safely using DOMParser
+      const parser = new DOMParser();
+      const svgDoc = parser.parseFromString(iconSvg, 'image/svg+xml');
+      const svgElement = svgDoc.querySelector('svg');
+      if (svgElement && !svgDoc.querySelector('parsererror')) {
+        iconSpan.appendChild(svgElement);
+        btn.appendChild(iconSpan);
+      }
     }
   } catch (error) {
     console.error('[Thread Expander] Could not load icon SVG.', error);
-    btn.textContent = 'Expand Thread';
   }
-
+  
+  btn.appendChild(textSpan);
   row.appendChild(btn);
-  // Place row right after the mini insight iframe
+  
+  // Verify iframe still exists in DOM before inserting button
+  if (!insightIframe.parentNode) {
+    return;
+  }
+  
   insightIframe.insertAdjacentElement('afterend', row);
 
   btn.addEventListener('click', () => {
     const src = insightIframe.getAttribute('src');
-    // Security: Preserve original sandbox attributes or use secure defaults
     const sandbox = insightIframe.getAttribute('sandbox') || 'allow-forms allow-modals allow-popups allow-same-origin allow-scripts';
     if (!src) {
       console.warn('[Thread Expander] Insight iframe has no src yet.');
       return;
     }
-    // Security validation happens in showOverlay
     showOverlay(src, sandbox);
   });
-  
-  // Button added successfully - removed verbose logging
 }
 
 function isThreadChatIframe(el) {
-  try {
-    // Resolve relative src values against page URL
-    const u = new URL(el.getAttribute('src') || '', location.href);
-    return (
-      u.protocol === 'https:' &&
-      u.hostname === 'inbox.getthread.com' &&
-      u.pathname.startsWith('/autotask/chat')
-    );
-  } catch {
-    return false;
-  }
+  return isValidThreadURL(el, location.href);
 }
 
 function cleanupOrphanedButtons() {
   // Find all our buttons
   const buttons = document.querySelectorAll('.thread-expander-row[data-thread-expander-button="true"]');
   buttons.forEach(button => {
-    // Check if the previous sibling is a Thread iframe
+    // Check if the previous sibling is a valid Thread iframe
     const prevSibling = button.previousElementSibling;
-    if (!prevSibling || 
-        !prevSibling.tagName || 
-        prevSibling.tagName.toLowerCase() !== 'iframe' || 
-        !prevSibling.src || 
-        !prevSibling.src.includes('inbox.getthread.com/autotask/chat')) {
-      // Removing orphaned button - removed verbose logging
+    const isValidIframe = prevSibling && 
+                          prevSibling.tagName && 
+                          prevSibling.tagName.toLowerCase() === 'iframe' && 
+                          isValidThreadURL(prevSibling, location.href);
+    if (!isValidIframe) {
       button.remove();
     }
   });
@@ -185,14 +208,12 @@ function scanAndBind() {
 }
 
 // Global keyboard shortcut handler (Shift+E)
-let globalHotkeyBound = false;
+let hotkeyHandler = null;
 function bindGlobalHotkey() {
-  if (globalHotkeyBound) return;
-  globalHotkeyBound = true;
+  if (hotkeyHandler) return;
   
-  document.addEventListener('keydown', (e) => {
+  hotkeyHandler = (e) => {
     if (e.shiftKey && e.key.toLowerCase() === 'e') {
-      // Find the first Thread iframe on the page
       const iframe = document.querySelector('iframe[src*="inbox.getthread.com/autotask/chat"]');
       if (iframe) {
         const src = iframe.getAttribute('src');
@@ -201,7 +222,8 @@ function bindGlobalHotkey() {
         }
       }
     }
-  }, { passive: true });
+  };
+  document.addEventListener('keydown', hotkeyHandler, { passive: true });
 }
 
 // Check if this script is already running in this frame
@@ -254,10 +276,17 @@ if (!window.__threadExpanderInitialized) {
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
 
-  // Tidy up on navigation/unload
-  window.addEventListener('beforeunload', () => observer.disconnect());
+  // Cleanup function for all resources
+  function cleanup() {
+    observer.disconnect();
+    if (escapeHandler) {
+      document.removeEventListener('keydown', escapeHandler);
+    }
+    if (hotkeyHandler) {
+      document.removeEventListener('keydown', hotkeyHandler);
+    }
+  }
 
-  // Extension loaded successfully
-} else {
-  // Already initialized in this frame, skipping
+  // Tidy up on navigation/unload
+  window.addEventListener('beforeunload', cleanup);
 }

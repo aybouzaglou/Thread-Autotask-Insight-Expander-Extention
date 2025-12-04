@@ -2,7 +2,7 @@
 
 A tiny Chrome extension that adds a clean "Expand Thread" button next to the Thread messenger insight on Autotask ticket pages. Clicking it opens the same signed Thread view in a larger overlay so you can actually read and respond without squinting.
 
-**Version 0.2.0** - Security hardening and performance improvements
+**Version 0.2.1** - Code quality and security improvements
 
 ## Demo
 ![Demo](https://github.com/user-attachments/assets/116ae1c3-7cc3-4494-ac1f-e42956532bbe)
@@ -59,6 +59,14 @@ Go to chrome://extensions → Developer mode → Load unpacked → Select the un
 - `WARP.md` – Development guidelines for AI assistants
 
 ## Changelog
+
+### v0.2.1
+- Consolidated URL validation into single reusable function
+- Replaced innerHTML with DOM methods for security hardening
+- Added proper event listener cleanup on page unload
+- Improved error handling in button creation
+- Fixed empty src attribute bypass in URL validation
+- Removed CSS !important usage
 
 ### v0.2.0
 - Added URL validation to only load Thread domains
